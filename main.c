@@ -76,6 +76,46 @@ void delete_at_index(char** args, int index)
 
 
 
+int arithmetic_parse_number(char** args, double* curNum, int* i, char* curOp)
+{
+    // Ex. "9 +"
+    if (args[*i] == NULL)
+    {
+        fprintf(stderr, "shell: incomplete expression\n");
+        return 1;
+    }
+
+    char* endPtr;
+    errno = 0; 
+
+    *curNum = strtod(args[*i], &endPtr);
+
+    if (endPtr == args[*i])
+    {
+        fprintf(stderr, "shell: no numeric digits found, conversion failed\n");
+        return 1;
+    }
+    else if (errno == ERANGE)
+    {
+        fprintf(stderr, "shell: value out of range for a double\n");
+        return 1;
+    }
+    else if (*endPtr != '\0')
+    {
+        fprintf(stderr, "shell: partial conversion (%f), stopped at '%s'\n", *curNum, endPtr);
+        return 1;
+    }
+    else if (*curOp == '/' && *curNum == 0)
+    {
+        fprintf(stderr, "shell: division by zero is not allowed\n");
+        return 1;
+    }
+
+    return 0;
+}
+
+
+
 int evaluate_mul_div(char** args)
 {
     double result = 0;
@@ -86,38 +126,8 @@ int evaluate_mul_div(char** args)
 
     do
     {
-        // Ex. "9 +"
-        if (args[i] == NULL)
-        {
-            fprintf(stderr, "shell: incomplete expression\n");
+        if (arithmetic_parse_number(args, &curNum, &i, &curOp) == 1)
             return 1;
-        }
-
-        char* endPtr;
-        errno = 0; 
-
-        curNum = strtod(args[i], &endPtr);
- 
-        if (endPtr == args[i])
-        {
-            fprintf(stderr, "shell: no numeric digits found, conversion failed\n");
-            return 1;
-        }
-        else if (errno == ERANGE)
-        {
-            fprintf(stderr, "shell: value out of range for a double\n");
-            return 1;
-        }
-        else if (*endPtr != '\0')
-        {
-            fprintf(stderr, "shell: partial conversion (%f), stopped at '%s'\n", curNum, endPtr);
-            return 1;
-        }
-        else if (curOp == '/' && curNum == 0)
-        {
-            fprintf(stderr, "shell: division by zero is not allowed\n");
-            return 1;
-        }
 
         switch (curOp)
         {
@@ -134,21 +144,6 @@ int evaluate_mul_div(char** args)
                 break;
         }
 
-
-        // 0 1 2 3 4
-        // 3 + 2 * 6       i = 4
-
-        // delete_at_index(args, i (4))
-        // 0 1 2 3
-        // 3 + 2 *
-
-        // delete_at_index(args, i - 1 (3))
-        // 0 1 2
-        // 3 + 2
-
-        // args[i (4) - 2] = newToken
-        // 0 1 2
-        // 3 + newToken
         if (finishedOp)
         {
             char* newToken = malloc(64);
@@ -191,39 +186,8 @@ int evaluate_add_sub(char** args, double* answer)
 
     do
     {
-        // Ex. "9 +"
-        if (args[i] == NULL)
-        {
-            fprintf(stderr, "shell: incomplete expression\n");
+        if (arithmetic_parse_number(args, &curNum, &i, &curOp) == 1)
             return 1;
-        }
-
-        char* endPtr;
-        errno = 0; 
-
-        curNum = strtod(args[i], &endPtr);
-
-        if (endPtr == args[i])
-        {
-            fprintf(stderr, "shell: no numeric digits found, conversion failed\n");
-            return 1;
-        }
-        else if (errno == ERANGE)
-        {
-            fprintf(stderr, "shell: value out of range for a double\n");
-            return 1;
-        }
-        else if (*endPtr != '\0')
-        {
-            fprintf(stderr, "shell: partial conversion (%f), stopped at '%s'\n", curNum, endPtr);
-            return 1;
-        }
-        else if (curOp == '/' && curNum == 0)
-        {
-            fprintf(stderr, "shell: division by zero is not allowed\n");
-            *answer = 0;
-            return 1;
-        }
 
         switch (curOp)
         {
