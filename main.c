@@ -76,42 +76,66 @@ void delete_at_index(char** args, int index)
 
 
 
-int arithmetic_parse_number(char** args, double* curNum, int* i, char* curOp)
+enum
+{
+    PARSE_OK,
+    PARSE_END,
+    PARSE_ERROR
+};
+
+int arithmetic_parse_number(char** args, double* curNum, int i)
 {
     // Ex. "9 +"
-    if (args[*i] == NULL)
+    if (args[i] == NULL)
     {
         fprintf(stderr, "shell: incomplete expression\n");
-        return 1;
+        return PARSE_ERROR;
     }
 
     char* endPtr;
     errno = 0; 
 
-    *curNum = strtod(args[*i], &endPtr);
+    *curNum = strtod(args[i], &endPtr);
 
-    if (endPtr == args[*i])
+    if (endPtr == args[i])
     {
         fprintf(stderr, "shell: no numeric digits found, conversion failed\n");
-        return 1;
+        return PARSE_ERROR;
     }
     else if (errno == ERANGE)
     {
         fprintf(stderr, "shell: value out of range for a double\n");
-        return 1;
+        return PARSE_ERROR;
     }
     else if (*endPtr != '\0')
     {
         fprintf(stderr, "shell: partial conversion (%f), stopped at '%s'\n", *curNum, endPtr);
-        return 1;
-    }
-    else if (*curOp == '/' && *curNum == 0)
-    {
-        fprintf(stderr, "shell: division by zero is not allowed\n");
-        return 1;
+        return PARSE_ERROR;
     }
 
-    return 0;
+    return PARSE_OK;
+}
+
+
+
+int arithmetic_parse_symbol(char** args, int* i, char* curOp)
+{
+    // No more operators, so we are done
+    if (args[*i + 1] == NULL)
+        return PARSE_END;
+
+    char* tok = args[*i + 1];
+    // Ex. "25 5"
+    if (tok[1] != '\0' || (tok[0] != '+' && tok[0] != '-' &&
+        tok[0] != '*' && tok[0] != '/'))
+    {
+        fprintf(stderr, "shell: expected an operator, found '%s'\n", tok);
+        return PARSE_ERROR;
+    }
+
+    *curOp = tok[0];
+    *i += 2;
+    return PARSE_OK;
 }
 
 
@@ -126,7 +150,7 @@ int evaluate_mul_div(char** args)
 
     do
     {
-        if (arithmetic_parse_number(args, &curNum, &i, &curOp) == 1)
+        if (arithmetic_parse_number(args, &curNum, i) == 1)
             return 1;
 
         switch (curOp)
@@ -136,6 +160,11 @@ int evaluate_mul_div(char** args)
                 finishedOp = 1;
                 break;
             case '/':
+                if (curNum == 0)
+                {
+                    fprintf(stderr, "shell: division by zero is not allowed\n");
+                    return 1;
+                }
                 result /= curNum;
                 finishedOp = 1;
                 break;
@@ -147,6 +176,11 @@ int evaluate_mul_div(char** args)
         if (finishedOp)
         {
             char* newToken = malloc(64);
+            if (newToken == NULL)
+            {
+                fprintf(stderr, "shell: out of memory\n");
+                return 1;
+            }
             snprintf(newToken, 64, "%.17g", result);
 
             delete_at_index(args, i);
@@ -158,20 +192,12 @@ int evaluate_mul_div(char** args)
 
         finishedOp = 0;
 
-        // No more operators, so we are done
-        if (args[i + 1] == NULL)
+        int returnVal = arithmetic_parse_symbol(args, &i, &curOp);
+        if (returnVal == PARSE_ERROR)
+            return 1;
+        else if (returnVal == PARSE_END)
             break;
 
-        curOp = args[i + 1][0];
-        // Ex. "25 5"
-        if (curOp != '+' && curOp != '-' &&
-            curOp != '*' && curOp != '/')
-        {
-            fprintf(stderr, "shell: expected an operator, found '%c'\n", curOp);
-            return 1;
-        }
-
-        i += 2;
     } while (1);
     return 0;
 }
@@ -180,13 +206,15 @@ int evaluate_mul_div(char** args)
 
 int evaluate_add_sub(char** args, double* answer)
 {
+    *answer = 0;
+
     double curNum = 0;
     char curOp = '+';
     int i = 0;
 
     do
     {
-        if (arithmetic_parse_number(args, &curNum, &i, &curOp) == 1)
+        if (arithmetic_parse_number(args, &curNum, i) == 1)
             return 1;
 
         switch (curOp)
@@ -197,30 +225,14 @@ int evaluate_add_sub(char** args, double* answer)
             case '-':
                 *answer -= curNum;
                 break;
-            case '*':
-                *answer *= curNum;
-                break;
-            case '/':
-                *answer /= curNum;
-                break;
-            default:
-                break;
         }
 
-        // No more operators, so we are done
-        if (args[i + 1] == NULL)
+        int returnVal = arithmetic_parse_symbol(args, &i, &curOp);
+        if (returnVal == PARSE_ERROR)
+            return 1;
+        else if (returnVal == PARSE_END)
             break;
 
-        curOp = args[i + 1][0];
-        // Ex. "25 5"
-        if (curOp != '+' && curOp != 
-            '-' && curOp != '*' && curOp != '/')
-        {
-            fprintf(stderr, "shell: expected an operator, found '%c'\n", curOp);
-            return 1;
-        }
-
-        i += 2;
     } while (1);
     return 0;
 }
